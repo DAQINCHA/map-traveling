@@ -87,6 +87,15 @@
     dom[id] = $(id);
   });
 
+  const svgIcon = (paths, extra = "") =>
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${extra}>${paths}</svg>`;
+  const ICON_ARROW_UP_RIGHT = svgIcon('<path d="M7 17 17 7" /><path d="M8 7h9v9" />');
+  const ICON_LINE = svgIcon('<path d="M5 12h14" />');
+  const ICON_LOADING = svgIcon('<path d="M21 12a9 9 0 1 1-6.219-8.56" />', ' class="icon-spin"');
+  const ICON_COORDS = svgIcon(
+    '<circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4" /><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />',
+  );
+
   const getStored = (key) => {
     try {
       const value = JSON.parse(localStorage.getItem(key) || "[]");
@@ -349,14 +358,13 @@
 
     const favorite = state.favorites.includes(selected.id);
     dom["favorite-button"].classList.toggle("saved", favorite);
-    dom["favorite-button"].textContent = favorite ? "★" : "☆";
     dom["favorite-button"].setAttribute(
       "aria-label",
       favorite ? "取消收藏" : "收藏目的地",
     );
     dom["inspiration-toggle"].setAttribute("aria-expanded", String(state.detailsOpen));
-    dom["inspiration-toggle"].querySelector("span").textContent =
-      state.detailsOpen ? "收起 ↗" : "展开 ↗";
+    dom["inspiration-toggle"].querySelector("span").firstChild.textContent =
+      state.detailsOpen ? "收起" : "展开";
     dom["highlights"].hidden = !state.detailsOpen;
     dom["highlights"].replaceChildren();
     selected.highlights.forEach((item, index) => {
@@ -419,7 +427,11 @@
   const renderActions = () => {
     const pool = currentPool();
     dom["launch-button"].disabled = state.spinning || pool.length === 0;
-    dom["launch-icon"].textContent = state.spinning ? "···" : pool.length ? "↗" : "—";
+    dom["launch-icon"].innerHTML = state.spinning
+      ? ICON_LOADING
+      : pool.length
+        ? ICON_ARROW_UP_RIGHT
+        : ICON_LINE;
     dom["launch-label"].textContent = state.spinning
       ? "正在扫描地球"
       : pool.length === 0
@@ -608,7 +620,7 @@
       const empty = document.createElement("div");
       empty.className = "empty-state";
       const symbol = document.createElement("span");
-      symbol.textContent = "◎";
+      symbol.innerHTML = ICON_COORDS;
       const title = document.createElement("strong");
       title.textContent = "这里还没有坐标";
       const copy = document.createElement("p");
@@ -628,7 +640,7 @@
         meta.textContent = `${item.country} · ${item.type}`;
         copy.append(city, meta);
         const arrow = document.createElement("i");
-        arrow.textContent = "↗";
+        arrow.innerHTML = ICON_ARROW_UP_RIGHT;
         button.append(number, copy, arrow);
         button.addEventListener("click", () => {
           closeDrawer();
