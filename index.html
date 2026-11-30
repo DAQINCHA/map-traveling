@@ -40,13 +40,13 @@
       <div class="ambient ambient-one" aria-hidden="true"></div>
       <div class="ambient ambient-two" aria-hidden="true"></div>
 
-      <header class="topbar">
+      <header class="topbar" id="topbar">
         <button class="brand" id="brand-home" type="button" aria-label="返回首页">
           <span class="brand-mark" aria-hidden="true"><span></span></span>
           <span><strong>漫游坐标</strong><small>ROAM THE UNKNOWN</small></span>
         </button>
 
-        <div class="topbar-center">
+        <div class="topbar-center" id="topbar-center">
           <div class="topbar-status"><i></i> UN M49 地域体系已接入</div>
           <form class="map-search" id="search-form" role="search" autocomplete="off">
             <span class="search-symbol" aria-hidden="true">⌕</span>
@@ -67,10 +67,27 @@
         </div>
 
         <nav aria-label="个人旅行列表">
+          <button
+            class="mobile-search-toggle"
+            id="mobile-search-toggle"
+            type="button"
+            aria-label="搜索城市或国家"
+            aria-expanded="false"
+            aria-controls="topbar-center"
+          >
+            <span aria-hidden="true">⌕</span>
+          </button>
           <button type="button" data-drawer="history">旅行足迹 <b id="history-count">0</b></button>
           <button type="button" data-drawer="favorites">收藏 <b id="favorites-count">0</b></button>
         </nav>
       </header>
+      <button
+        class="mobile-search-backdrop"
+        id="mobile-search-backdrop"
+        type="button"
+        aria-label="关闭搜索"
+        hidden
+      ></button>
 
       <section class="hero-grid">
         <div class="hero-copy">
@@ -94,7 +111,7 @@
             class="globe-canvas"
             id="globe-canvas"
             tabindex="0"
-            aria-label="可拖动旋转、滚轮缩放的互动地球"
+            aria-label="可拖动旋转、滚轮或双指缩放的互动地球"
           ></canvas>
           <div class="scanline" id="scanline" aria-hidden="true"></div>
 
@@ -124,6 +141,10 @@
             <small id="globe-hint">点击国家查看名称 · 拖动旋转</small>
             <strong id="ticker">等待一次心血来潮</strong>
           </div>
+
+          <button class="globe-reset-view" id="globe-reset-view" type="button" hidden aria-label="重置地球视角">
+            ↺ 复位
+          </button>
         </div>
 
         <aside class="control-card" id="control-card">
@@ -133,11 +154,12 @@
 
           <button class="mobile-filter-summary" id="mobile-filter-open" type="button" aria-haspopup="dialog" aria-expanded="false">
             <span><small>当前筛选</small><strong id="mobile-filter-label">全球 · 随机</strong></span>
-            <span class="mobile-filter-summary-meta"><b id="mobile-pool-count">600</b><small>个坐标</small><i>调整</i></span>
+            <span class="mobile-filter-summary-meta"><b id="mobile-pool-count">600</b><small>个坐标</small><i>筛选 ▾</i></span>
           </button>
           <button class="mobile-sheet-backdrop" id="mobile-filter-backdrop" type="button" aria-label="关闭筛选" hidden></button>
 
           <div class="filters" id="filters">
+            <div class="mobile-sheet-handle" aria-hidden="true"><span></span></div>
             <div class="mobile-sheet-head">
               <div><small>TRIP GENERATOR</small><h3 id="filter-dialog-title">调整随机半径</h3></div>
               <button id="mobile-filter-close" type="button" aria-label="关闭筛选">×</button>
@@ -182,11 +204,13 @@
             <ul class="highlights" id="highlights" hidden></ul>
           </article>
 
-          <button class="launch-button" id="launch-button" type="button">
-            <span class="launch-icon" id="launch-icon">↗</span>
-            <span><strong id="launch-label">转动地球</strong><small id="launch-meta">LET THE EARTH DECIDE</small></span>
-          </button>
-          <button class="reset-button" id="reset-button" type="button" hidden>调整偏好</button>
+          <div class="control-actions">
+            <button class="launch-button" id="launch-button" type="button">
+              <span class="launch-icon" id="launch-icon">↗</span>
+              <span><strong id="launch-label">转动地球</strong><small id="launch-meta">LET THE EARTH DECIDE</small></span>
+            </button>
+            <button class="reset-button" id="reset-button" type="button" hidden>调整偏好</button>
+          </div>
           <p class="fine-print">灵感坐标 · 出发前请核对签证、开放状态与实时安全提示</p>
         </aside>
       </section>

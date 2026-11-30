@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
   const dom = {};
   [
-    "brand-home", "search-form", "search-input", "search-clear", "search-submit",
+    "topbar", "topbar-center", "mobile-search-toggle", "mobile-search-backdrop", "globe-reset-view", "brand-home", "search-form", "search-input", "search-clear", "search-submit",
     "search-results", "history-count", "favorites-count", "destination-total",
     "globe-stage", "globe-canvas", "scanline", "axis-lat", "axis-lon",
     "region-focus", "region-code", "region-name", "region-meta", "country-selection",
@@ -114,6 +114,7 @@
     history: getStored("roam-history"),
     drawer: null,
     mobileFiltersOpen: false,
+    mobileSearchOpen: false,
     clickedCountryId: null,
     searchResults: [],
   };
@@ -323,6 +324,7 @@
   const renderResult = () => {
     const selected = state.selected;
     dom["result"].hidden = !selected;
+    dom["control-card"].classList.toggle("has-result", Boolean(selected));
     dom["reset-button"].hidden = !selected;
     dom["mobile-filter-open"].hidden = Boolean(selected);
     dom["filters"].hidden = Boolean(selected);
@@ -446,6 +448,7 @@
     dom["destination-total"].textContent = String(destinations.length);
     dom["history-count"].textContent = String(state.history.length);
     dom["favorites-count"].textContent = String(state.favorites.length);
+    updateResetViewVisibility();
     requestDraw();
   };
 
@@ -482,18 +485,10 @@
       setStored("roam-history", state.history);
     }
     closeSearch();
+    closeMobileSearch();
+    closeMobileSearch();
     closeMobileFilters();
     render();
-    if (window.matchMedia("(max-width: 680px)").matches) {
-      requestAnimationFrame(() => {
-        dom["globe-stage"].scrollIntoView({
-          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-            ? "auto"
-            : "smooth",
-          block: "center",
-        });
-      });
-    }
   };
 
   const runPick = () => {
@@ -679,6 +674,30 @@
     document.body.style.overflow = "";
   }
 
+  function openMobileSearch() {
+    if (!window.matchMedia("(max-width: 680px)").matches) return;
+    closeMobileFilters();
+    state.mobileSearchOpen = true;
+    dom["topbar"].classList.add("mobile-search-open");
+    dom["mobile-search-toggle"].setAttribute("aria-expanded", "true");
+    dom["mobile-search-backdrop"].hidden = false;
+    requestAnimationFrame(() => dom["search-input"].focus());
+  }
+
+  function closeMobileSearch() {
+    if (!state.mobileSearchOpen) return;
+    state.mobileSearchOpen = false;
+    dom["topbar"].classList.remove("mobile-search-open");
+    dom["mobile-search-toggle"].setAttribute("aria-expanded", "false");
+    dom["mobile-search-backdrop"].hidden = true;
+    closeSearch();
+  }
+
+  function updateResetViewVisibility() {
+    if (!dom["globe-reset-view"]) return;
+    dom["globe-reset-view"].hidden = !manualCamera || state.spinning;
+  }
+
   dom["brand-home"].addEventListener("click", () =>
     window.scrollTo({ top: 0, behavior: "smooth" }),
   );
@@ -698,7 +717,9 @@
   });
   dom["search-input"].addEventListener("input", renderSearch);
   dom["search-input"].addEventListener("focus", renderSearch);
-  dom["search-input"].addEventListener("blur", () => setTimeout(closeSearch, 120));
+  dom["search-input"].addEventListener("blur", () => {
+    if (!state.mobileSearchOpen) setTimeout(closeSearch, 120);
+  });
   dom["search-input"].addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeSearch();
   });
@@ -726,12 +747,26 @@
   dom["mobile-filter-close"].addEventListener("click", closeMobileFilters);
   dom["mobile-filter-apply"].addEventListener("click", closeMobileFilters);
   dom["mobile-filter-backdrop"].addEventListener("click", closeMobileFilters);
+  dom["mobile-search-toggle"].addEventListener("click", () => {
+    if (state.mobileSearchOpen) closeMobileSearch();
+    else openMobileSearch();
+  });
+  dom["mobile-search-backdrop"].addEventListener("click", closeMobileSearch);
+  dom["globe-reset-view"].addEventListener("click", () => {
+    manualCamera = null;
+    updateResetViewVisibility();
+    requestDraw();
+  });
   window.matchMedia("(max-width: 680px)").addEventListener("change", (event) => {
-    if (!event.matches) closeMobileFilters();
+    if (!event.matches) {
+      closeMobileFilters();
+      closeMobileSearch();
+    }
   });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    if (state.mobileFiltersOpen) closeMobileFilters();
+    if (state.mobileSearchOpen) closeMobileSearch();
+    else if (state.mobileFiltersOpen) closeMobileFilters();
     else if (state.drawer) closeDrawer();
   });
 
@@ -810,10 +845,11 @@
     let targetLat = manualCamera?.lat ?? preset.lat;
     let targetZoom = manualCamera?.zoom ?? preset.zoom;
 
+    const isMobileViewport = window.matchMedia("(max-width: 680px)").matches;
     if (state.selected) {
       targetLon = state.selected.lon;
       targetLat = clamp(state.selected.lat, -68, 68);
-      targetZoom = manualCamera?.zoom ?? 1.95;
+      targetZoom = manualCamera?.zoom ?? (isMobileViewport ? 1.55 : 1.95);
     } else if (state.spinning) {
       targetLat =
         scope.code === "001" ? 8 + Math.sin(now / 900) * 7 : preset.lat;
@@ -834,7 +870,8 @@
 
     const centerX = cssWidth / 2;
     const centerY = cssHeight / 2;
-    const radius = Math.min(cssWidth, cssHeight) * 0.365 * camera.zoom;
+    const radiusFactor = isMobileViewport ? 0.41 : 0.365;
+    const radius = Math.min(cssWidth, cssHeight) * radiusFactor * camera.zoom;
     projection
       .translate([centerX, centerY])
       .scale(radius)
@@ -1035,16 +1072,49 @@
     requestDraw();
   };
 
+  const activePointers = new Map();
+  let pinchStartDist = 0;
+  let pinchStartZoom = 1;
+  let wasPinching = false;
+
+  const getPinchDistance = () => {
+    const points = Array.from(activePointers.values());
+    if (points.length < 2) return 0;
+    return Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
+  };
+
   canvas.addEventListener("pointerdown", (event) => {
     if (state.spinning) return;
-    drag.active = true;
-    drag.moved = false;
-    drag.x = drag.startX = event.clientX;
-    drag.y = drag.startY = event.clientY;
+    activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     canvas.setPointerCapture(event.pointerId);
+    if (activePointers.size === 1) {
+      drag.active = true;
+      drag.moved = false;
+      wasPinching = false;
+      drag.x = drag.startX = event.clientX;
+      drag.y = drag.startY = event.clientY;
+    } else if (activePointers.size === 2) {
+      drag.active = false;
+      drag.moved = true;
+      wasPinching = true;
+      pinchStartDist = getPinchDistance();
+      pinchStartZoom = camera.zoom;
+    }
   });
   canvas.addEventListener("pointermove", (event) => {
-    if (!drag.active || state.spinning) return;
+    if (!activePointers.has(event.pointerId) || state.spinning) return;
+    activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (activePointers.size >= 2) {
+      const dist = getPinchDistance();
+      if (pinchStartDist > 10 && dist > 0) {
+        camera.zoom = clamp(pinchStartZoom * (dist / pinchStartDist), 0.72, 3.4);
+        manualCamera = { lon: camera.lon, lat: camera.lat, zoom: camera.zoom };
+        updateResetViewVisibility();
+        requestDraw();
+      }
+      return;
+    }
+    if (!drag.active) return;
     if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 5) {
       drag.moved = true;
     }
@@ -1057,18 +1127,34 @@
     manualCamera = { lon: camera.lon, lat: camera.lat, zoom: camera.zoom };
     drag.x = event.clientX;
     drag.y = event.clientY;
+    updateResetViewVisibility();
     requestDraw();
   });
   const finishDrag = (event) => {
-    if (!drag.active) return;
-    drag.active = false;
+    activePointers.delete(event.pointerId);
     if (canvas.hasPointerCapture(event.pointerId)) {
       canvas.releasePointerCapture(event.pointerId);
     }
-    if (!drag.moved && !state.spinning && !state.selected) {
-      identifyCountry(event.clientX, event.clientY);
+    if (activePointers.size === 1) {
+      const remaining = Array.from(activePointers.values())[0];
+      drag.active = true;
+      drag.moved = true;
+      drag.x = remaining.x;
+      drag.y = remaining.y;
+      pinchStartDist = 0;
+      return;
     }
-    requestDraw();
+    if (activePointers.size === 0) {
+      const shouldIdentify =
+        drag.active && !drag.moved && !wasPinching && !state.spinning && !state.selected;
+      drag.active = false;
+      wasPinching = false;
+      pinchStartDist = 0;
+      if (shouldIdentify) {
+        identifyCountry(event.clientX, event.clientY);
+      }
+      requestDraw();
+    }
   };
   canvas.addEventListener("pointerup", finishDrag);
   canvas.addEventListener("pointercancel", finishDrag);
@@ -1078,6 +1164,7 @@
       event.preventDefault();
       camera.zoom = clamp(camera.zoom - event.deltaY * 0.00072, 0.72, 3.4);
       manualCamera = { lon: camera.lon, lat: camera.lat, zoom: camera.zoom };
+      updateResetViewVisibility();
       requestDraw();
     },
     { passive: false },
@@ -1097,6 +1184,7 @@
     event.preventDefault();
     action();
     manualCamera = { lon: camera.lon, lat: camera.lat, zoom: camera.zoom };
+    updateResetViewVisibility();
     requestDraw();
   });
 
