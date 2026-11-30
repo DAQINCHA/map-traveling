@@ -568,13 +568,13 @@ legend small { float: right; color: #64746f; font-size: 8px; font-weight: 560; l
     width: 100%;
     min-height: 0;
     margin: 0;
-    padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+    padding: 10px 14px calc(8px + env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
     border: 0;
     border-top: 1px solid rgba(167, 196, 184, .14);
-    background: linear-gradient(180deg, rgba(6, 17, 22, .92), rgba(4, 13, 18, .99));
-    box-shadow: 0 -14px 40px rgba(0, 0, 0, .32);
+    background: #061116;
+    box-shadow: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -776,7 +776,7 @@ legend small { float: right; color: #64746f; font-size: 8px; font-weight: 560; l
   .subregion-grid button { min-height: 46px; }
   legend small { font-size: 8px; }
 
-  .drawer-backdrop { z-index: 50; }
+  .drawer-backdrop { z-index: 50; background: rgba(1, 7, 10, .8); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .drawer { width: min(380px, 90vw); padding: calc(20px + env(safe-area-inset-top)) 20px calc(18px + env(safe-area-inset-bottom)); }
   .drawer-head { padding-bottom: 16px; }
   .drawer-head h2 { font-size: 24px; }
